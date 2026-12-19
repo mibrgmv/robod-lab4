@@ -1,0 +1,26 @@
+x-spark: &spark
+  image: spark:3.5.9-scala2.12-java17-ubuntu
+  volumes:
+    - ./target:/opt/lab/target:ro
+    - ./data:/opt/lab/data:ro
+    - ./log4j2.properties:/opt/lab/log4j2.properties:ro
+
+services:
+  spark-master:
+    <<: *spark
+    hostname: spark-master
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master --host spark-master
+    ports:
+      - "8080:8080"
+
+  spark-worker:
+    <<: *spark
+    hostname: spark-worker
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 1g
+    ports:
+      - "8081:8081"
+    depends_on:
+      - spark-master

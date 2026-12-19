@@ -1,0 +1,4 @@
+#MARAT|1|player:string|year:long|team:string|games:long|avg_points:double
+Alex Hill|2024|Bears|42|18.7
+Niko Lane|2024|Wolves|39|24.3
+Max Bell|2025|Bears|35|9.8

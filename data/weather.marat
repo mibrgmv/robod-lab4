@@ -1,0 +1,5 @@
+#MARAT|1|city:string|temperature:double|humidity:long|sky:string
+Санкт-Петербург|-3.5|85|Снег
+Казань|-9.0|73|Ясно
+Сочи|11.5|61|Облачно
+Москва|-1.5|90|Мокрый снег
