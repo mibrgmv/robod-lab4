@@ -8,34 +8,37 @@ Dataset<Row> data = spark.read().format("marat").load("data/products.marat");
 
 Проект использует Java 17, Maven и Spark SQL 3.5.9 для Scala 2.12. Spark запускается в Docker Compose в режиме Standalone с одним master и одним worker.
 
-## Подготовка перед защитой
+## Команды для теста
 
-В корне проекта выполни команды при запущенном Docker.
+### Подготовка перед защитой
+
+Запусти Docker и выполни команды из корня проекта.
 
 ```bash
 mvn clean package
 docker compose up -d
 ```
 
-Дождись, пока в [Spark Master UI](http://localhost:8080) появится один worker со статусом `ALIVE`. Порты 8080 и 8081 должны быть свободны.
+Дождись, пока в [Spark Master UI](http://localhost:8080) появится один worker со статусом `ALIVE`. Порты 8080 и 8081 должны быть свободны. После подготовки каждый блок ниже можно копировать и запускать отдельно.
 
-## Ручная демонстрация за 1–2 минуты
-
-**1. Покажи writer и структуру файла.** Сгенерируй свежие примеры в `target/demo`. Исходные файлы в `data` останутся без изменений.
+### 1. Прочитать три датасета за один запуск Spark
 
 ```bash
-java -cp target/marat.jar ru.itmo.lab4.SampleData target/demo
-cat target/demo/products.marat
-head -n 1 data/weather.marat data/players.marat
+head -n 1 data/products.marat data/weather.marat data/players.marat
+
+docker compose exec -T -w /opt/lab spark-master /opt/spark/bin/spark-submit \
+    --class ru.itmo.lab4.App \
+    --master spark://spark-master:7077 \
+    --deploy-mode client \
+    --driver-java-options "-Dfile.encoding=UTF-8 -Dlog4j.configurationFile=/opt/lab/log4j2.properties" \
+    --executor-memory 512m \
+    --conf spark.driver.host=spark-master \
+    --conf spark.ui.showConsoleProgress=false \
+    /opt/lab/target/marat.jar \
+    data/products.marat data/weather.marat data/players.marat
 ```
 
-В первой строке видны версия формата, имена и типы колонок. У товаров три поля, у погоды четыре, у игроков пять. У всех трёх файлов разное положение поля типа `double`.
-
-**2. Прочитай файлы за один запуск Spark.** Первый файл только что создал writer.
-
-```bash
-./demo.sh target/demo/products.marat data/weather.marat data/players.marat
-```
+У товаров три поля, у погоды четыре, у игроков пять. Колонка типа `double` в каждом файле стоит на своей позиции.
 
 В выводе каждого файла покажи четыре вещи.
 
@@ -52,29 +55,50 @@ head -n 1 data/weather.marat data/players.marat
 
 У товаров максимум равен `1500.5`. При сравнении строк по алфавиту победило бы `89.9`. На этом примере удобно показать, что Spark работает с числами.
 
-**3. Если осталось время, измени схему прямо на защите.** Создай копию, поменяв в первой строке имя и тип колонки. Строки данных и JAR остаются прежними.
+### 2. Создать файлы через writer и прочитать один из них
+
+```bash
+java -cp target/marat.jar ru.itmo.lab4.SampleData target/demo
+cat target/demo/weather.marat
+
+docker compose exec -T -w /opt/lab spark-master /opt/spark/bin/spark-submit \
+    --class ru.itmo.lab4.App \
+    --master spark://spark-master:7077 \
+    --deploy-mode client \
+    --driver-java-options "-Dfile.encoding=UTF-8 -Dlog4j.configurationFile=/opt/lab/log4j2.properties" \
+    --executor-memory 512m \
+    --conf spark.driver.host=spark-master \
+    --conf spark.ui.showConsoleProgress=false \
+    /opt/lab/target/marat.jar \
+    target/demo/weather.marat
+```
+
+Writer создаст три файла в `target/demo`. Сравни содержимое `weather.marat` с выводом Spark. В таблице должны быть четыре города, а заголовок должен стать схемой.
+
+### 3. Изменить схему без пересборки JAR
 
 ```bash
 sed '1s/id:long/code:string/' data/products.marat > target/changed.marat
-./demo.sh data/products.marat target/changed.marat
+
+docker compose exec -T -w /opt/lab spark-master /opt/spark/bin/spark-submit \
+    --class ru.itmo.lab4.App \
+    --master spark://spark-master:7077 \
+    --deploy-mode client \
+    --driver-java-options "-Dfile.encoding=UTF-8 -Dlog4j.configurationFile=/opt/lab/log4j2.properties" \
+    --executor-memory 512m \
+    --conf spark.driver.host=spark-master \
+    --conf spark.ui.showConsoleProgress=false \
+    /opt/lab/target/marat.jar \
+    data/products.marat target/changed.marat
 ```
 
-В первом выводе будет `id: long`, во втором появится `code: string`. Число записей и максимум совпадут.
+В первом выводе будет `id: long`, во втором появится `code: string`. Число записей и максимум совпадут. Исходный файл останется без изменений.
 
-### Другие варианты запуска
+### Остановить кластер
 
 ```bash
-# Все три файла из data за одну Spark-сессию
-./demo.sh
-
-# Только выбранный файл
-./demo.sh data/weather.marat
-
-# Завершение работы
 docker compose down
 ```
-
-Скрипт передаёт пути в `spark-submit` внутри master. Каталоги `data` и `target` доступны в обоих контейнерах относительно `/opt/lab`. Примеры в `data` можно заново создать командой `java -cp target/marat.jar ru.itmo.lab4.SampleData data`. Она перезапишет три одноимённых файла.
 
 ## Устройство файла
 
